@@ -1,0 +1,200 @@
+The main tools are Python for the data and ML work, Flask for the API, SQLite for the prototype run store, and React with Vite for the dashboard. pandas and NumPy are used for data handling. scikit-learn provides Random Forest and the metrics. XGBoost provides gradient boosting. statsmodels provides SARIMAX for the ARIMA model. Prophet provides decomposition-based forecasting. Recharts draws the dashboard charts. pytest is used for automated tests.
+
+The tools were chosen because they are open source, well documented, and suitable for a student project. The system does not depend on a paid platform. The separation between the data layer, the API, and the frontend makes it possible to replace SQLite with PostgreSQL or replace a model without rewriting the whole application.
+
+5.4 Dataset Requirements
+
+The active website run uses a 12-store real Rossmann retail dataset covering 2013-01-01 to 2015-07-31 (941-day span, 11,304 daily records). The project also includes a built-in 36-SKU synthetic supermarket generator that models weekly demand, yearly trend, promotions, price sensitivity, holidays, volatility, and stockout censoring. Both datasets use the same schema and validation checks.
+
+5.5 Development and Testing Environment
+
+The backend was developed and tested on Windows with Python 3.10+ and Flask. The frontend uses Node.js 18+ and Vite. Git is used for version control. The backend test suite runs with pytest. The API is checked with the Flask test client and manual HTTP requests. The dashboard is checked in a browser and through the Vite proxy. The exact development laptop specification is not recorded; the hardware table gives the planning requirements.
+
+5.6 Estimated Project Cost and Resources
+
+The project uses open-source software, so there is no licence cost for the Stage I stack. The main resource is the student laptop and time. The following table gives indicative resource categories and cost ranges for planning; the values are estimates, not actual expenditures.
+
+These figures are planning estimates only. A real deployment should prepare a detailed cost sheet after the hosting platform and data volume are known.
+
+CHAPTER 6: PROPOSED SYSTEM ARCHITECTURE
+
+6.1 Overview of the Proposed System
+
+The system is organised into presentation, API, forecasting, inventory, and persistence layers. It takes historical sales and product data, validates and prepares the data, builds features, compares four forecasting models, selects a model for each SKU, forecasts demand, and converts the forecast into an inventory recommendation. The manager and ML analyst then review the results through a web dashboard.
+
+The architecture is logical. In the Stage I prototype, several components can run in one process on one laptop. In a larger deployment, the data import, training job, API, database, and dashboard can be separated for load, reliability, and security.
+
+6.2 Proposed System Architecture
+
+Figure 6.1 shows five layers. The presentation layer contains the manager and ML analyst dashboards. The API and security layer contains the REST API and the access-control boundary. The core ML and inventory services layer contains data validation, feature engineering, forecasting, model selection, and inventory optimization. The data ingestion and persistence layer contains the data sources, the prototype SQLite store, the proposed PostgreSQL store, and logging and monitoring.
+
+The arrows show the main direction of data and control. The dashboard sends a request to the API. The API loads the latest run or starts a training job. The forecasting service uses prepared features and the selected model. The inventory service combines the forecast with stock and lead-time inputs. The result is stored and returned to the dashboard.
+
+6.3 Description of Architecture Components
+
+6.3.1 Data Sources and Data Ingestion
+
+The data sources provide daily sales, product metadata, price, promotion, calendar, and inventory information. The prototype supports both the built-in 36-SKU synthetic generator and uploaded real-world retail CSVs (the active website database stores the 12-store Rossmann run with 11,304 daily records). The ingestion step reads the data, validates columns and dates, and passes it to preprocessing.
+
+6.3.2 Data Validation and Preprocessing
+
+Validation checks that the required columns are present, dates are valid, SKU identifiers are not blank, duplicate SKU-date records are detected, sales values are numeric and non-negative, and missing observations are distinguished from true zero sales. Preprocessing sorts the data by SKU and date, normalizes types, and prepares a clean table for feature engineering. A data-quality summary records the row count, SKU count, date range, duplicates, missing values, and rejected records.
+
+6.3.3 Feature Engineering
+
+Feature engineering creates calendar features such as weekday, weekend flag, month, day of year, holiday flag, and holiday-eve flag. It also creates lag features at 1, 7, 14, and 28 days and shifted rolling means and standard deviations over 7, 14, and 28 days. The shift is important: the feature for day t uses only observations up to day t-1. This prevents the target value from leaking into its own features.
+
+6.3.4 Forecasting Engine
+
+The forecasting engine trains four candidates on the same training and validation periods. ARIMA (implemented via SARIMAX(2,1,1)(1,0,1)[7]) captures autocorrelation and weekly seasonality. Prophet captures trend, weekly and yearly seasonality, and holidays. Random Forest and XGBoost learn nonlinear relationships from calendar, price, promotion, temperature, and holiday features. Each model produces a forecast for the common evaluation window.
+
+6.3.5 Evaluation and Model Selection
+
+The evaluation layer calculates MAE, RMSE, and MAPE for each model and each SKU. It stores the model name, model version, forecast origin, split dates, and metrics. The selection rule chooses the model with the lowest validation error. If the average demand is very low, MAPE can be unstable, so the system reports the fallback metric and the reason. The selected model is then refit on the full history and used for the final forecast.
+
+6.3.6 Inventory Optimization Engine
+
+The inventory engine receives the daily forecast, the supplier lead time, the current stock, the stock on order, the committed stock, and the service-level assumption. It calculates lead-time demand, safety stock, reorder point, and inventory position. It then compares the inventory position with the reorder point and assigns a review or monitor status. If the data is incomplete, it returns an unavailable state instead of inventing a recommendation.
+
+6.3.7 Backend REST API
+
+The backend API provides a stable interface between the dashboard and the backend services. It validates the SKU and horizon, calls the forecast and inventory logic, and returns structured JSON. The prototype uses Flask. The API also exposes training, run history, monitoring, catalog, and simulator endpoints. Error responses are controlled so that a failed forecast is not shown as zero.
+
+6.3.8 Persistence Layer
+
+The Stage I prototype stores completed runs in SQLite. A run record includes the run identifier, creation time, duration, dataset summary, configuration, owner payload, analyst payload, and per-SKU metrics. The proposed production design uses PostgreSQL with primary keys, foreign keys, date indexes, and constraints. The report clearly distinguishes the implemented SQLite store from the proposed PostgreSQL store.
+
+6.3.9 React/Vite Frontend
+
+The frontend is a React application built with Vite. It calls the backend through REST endpoints. The Vite development server proxies /api requests to the Flask server. The interface has a sign-in page, a manager dashboard, an ML analyst workbench, and a scenario simulator. Charts are drawn with Recharts.
+
+6.3.10 Manager and ML Analyst Dashboards
+
+The manager dashboard shows the active SKU count, items requiring review, high-risk positions, lead-time demand, stock position, safety stock, reorder point, status, and reason. The ML analyst dashboard shows the model leaderboard, per-SKU metrics, validation folds, backtest results, forecast uncertainty, and data-quality warnings. Both views use the same backend payload so that the numbers stay consistent.
+
+6.3.11 Authentication and Access Control
+
+The current prototype uses a client-side demo role gate. The user selects a manager or analyst workspace and signs in with demo credentials. This gate is useful for demonstrating role-specific views, but it is not production authentication. Stage II should add server-side authentication, hashed passwords, session or token validation, and role-based authorization.
+
+6.3.12 Logging and Monitoring
+
+The prototype records training runs and can compare the latest validation error with the previous run. A drift check flags a SKU when its error rises beyond a configured threshold. Production logging should add request logs, error logs, data-freshness checks, model-version records, and alerting. These are proposed for Stage II.
+
+6.4 Data Flow Diagram (DFD)
+
+The data-flow diagrams show how information moves through the system. Arrows represent data flow, not necessarily a network connection.
+
+In the Level 0 diagram, the data sources provide raw sales, product, price, promotion, and inventory records. Process 0.0 represents the whole system. The manager and ML analyst receive forecasts, risk flags, and recommendations and provide policy or review inputs. The data store saves and loads the operational records.
+
+The Level 1 diagram separates the main processes. Process 1.0 validates and prepares data and writes the clean data to D1. Process 2.0 trains and evaluates the models and writes forecasts and metrics to D2. Process 3.0 calculates lead-time demand, safety stock, reorder point, and risk flags and writes recommendations to D3. Process 4.0 presents the results and records human review decisions.
+
+6.5 System Workflow
+
+The flowchart shows the complete workflow from the start to the end. It includes the validation branch, the model-selection loop, the inventory decision, the dashboard, and the human review.
+
+1. Start.
+2. User authentication or an authorized request.
+3. Collect historical sales data for the selected SKUs.
+4. Load product, price, promotion, calendar, and inventory data.
+5. Validate the data (schema, dates, duplicate keys, non-negative quantities).
+6. If the data is invalid, log and quarantine the records, then correct or stop.
+7. Handle missing values and duplicate SKU-date records.
+8. Preprocess the data (sort by SKU and date, normalize types).
+9. Engineer calendar, lag, and shifted rolling features.
+10. Split the data chronologically into training, validation, and test periods.
+11. Train the candidate models (ARIMA, Prophet, Random Forest, XGBoost).
+12. Evaluate the models with MAE, RMSE, and MAPE.
+13. Select the model for each SKU using the validation rule.
+14. Forecast demand for the requested horizon.
+15. Calculate lead-time demand.
+16. Calculate safety stock.
+17. Calculate the reorder point (ROP = LTD + SS).
+18. Calculate the inventory position (IP = OH + OO - C).
+19. Compare the inventory position with the reorder point.
+20. If IP is less than or equal to ROP, flag a replenishment review; otherwise monitor for overstock.
+21. Display the forecast, risk, and assumptions on the dashboard.
+22. Manager reviews and accepts or overrides the recommendation; save the recommendation and audit information; end.
+
+6.6 Input and Output Specifications
+
+6.7 Advantages of the Proposed System
+
+- It compares four forecasting approaches instead of assuming one model is best for every SKU.
+- It uses chronological validation, which is more realistic than a random split for time-series data.
+- It connects the forecast to an inventory decision instead of stopping at a prediction.
+- It makes assumptions visible and preserves human review.
+- It separates data, models, inventory, API, and UI so that each part can be improved independently.
+- It runs on open-source tools and a standard laptop.
+
+CHAPTER 7: HIGH-LEVEL AND DETAILED DESIGN
+
+7.1 Design Methodology
+
+The design follows a top-down, modular approach. The problem is first divided into data preparation, forecasting, evaluation, inventory, API, and dashboard modules. Each module has a clear input, process, output, and responsibility. The modules are then connected through documented data structures and API responses. UML diagrams and data-flow diagrams are used to show the structure and behaviour before implementation.
+
+The design also follows a leakage-safe principle. Features are created from past observations only, and the data is split by time. This is important because a random split can mix future and past observations and produce an optimistic result.
+
+7.2 Use Case Diagram
+
+The manager interacts with the dashboard, risk flags, and review functions. The ML analyst interacts with model comparison, metrics, per-SKU errors, and data-quality warnings. The administrator manages data, policy settings, and access. The system boundary contains the use cases that are supported by the backend and the prototype UI.
+
+7.3 Class Diagram
+
+7.4 Sequence Diagram
+
+The sequence diagram shows the order of messages. The user opens the dashboard in the React UI. The UI calls the Flask API. The API loads the latest run from the data store, or calls the forecasting and inventory services when a new plan is requested. The response is returned as JSON and rendered as charts and recommendation text.
+
+7.5 Activity Diagram
+
+The activity diagram is different from the flowchart. The flowchart shows the sequence of system steps, while the activity diagram shows the activities and decision nodes in UML notation. The diagram begins with the login, continues through data preparation and model selection, and ends with the manager decision and audit record.
+
+7.6 Entity Relationship (ER) Diagram
+
+The ER diagram uses Product as the central entity. Sales, Forecast, InventorySnapshot, and Recommendation records refer to a product. A Recommendation combines forecast-derived demand with inventory state and policy assumptions. An Override refers to a recommendation and preserves the human decision.
+
+A relational implementation should use primary keys, foreign keys, date indexes, and constraints to prevent invalid relationships. The prototype SQLite schema follows this design in a simplified form; the proposed PostgreSQL schema would add stronger constraints and indexes.
+
+7.7 Data Flow Diagrams - Level 2
+
+The Level 2 diagram expands Process 3.0 from the Level 1 diagram. It shows the inventory planning subprocesses and the data stores used by them:
+
+1. 3.1 Aggregate the daily forecast for the selected SKU and horizon.
+2. 3.2 Calculate lead-time demand by summing the forecast over the supplier lead time.
+3. 3.3 Estimate safety stock using the documented service level and error assumption.
+4. 3.4 Calculate the reorder point as lead-time demand plus safety stock.
+5. 3.5 Calculate the inventory position as on-hand plus on-order minus committed stock.
+6. 3.6 Compare the inventory position with the reorder point and identify shortage or overstock risk.
+7. 3.7 Generate the recommendation and explanation using the forecast, stock, and policy inputs.
+8. 3.8 Send the recommendation to human review and store the decision, reason, role, and timestamp in the audit log.
+
+The Level 2 diagram is consistent with the Level 0 and Level 1 diagrams: D2 provides the forecast, D4 provides the inventory snapshot, and D3 stores the recommendations and audit records. If the stock or lead-time input is missing, the process returns an unavailable state instead of creating a recommendation.
+
+7.8 Component-Level Design
+
+The component design separates responsibilities. The data ingestion component validates the input. The feature component creates the model inputs. The forecasting component trains and runs the models. The evaluation component compares the models. The inventory component converts the forecast into a plan. The API component exposes the results. The dashboard component renders them. The persistence and monitoring components support traceability.
+
+7.9 Database Design
+
+The prototype stores each completed run in SQLite. The main tables are runs, sku_results, and the embedded owner and analyst JSON payloads. A production design would use the following relational tables.
+
+The prototype uses SQLite because it needs no separate server and is easy to run on a laptop. PostgreSQL is proposed for Stage II because it adds stronger concurrency, access control, backup, and indexing support.
+
+7.10 Algorithm Design and Analysis
+
+The design uses four forecasting algorithms, a walk-forward evaluation procedure, a model-selection rule, and an inventory calculation. The equations are presented with numbers in Chapter 8.4. At the design level, the important points are:
+
+- ARIMA (implemented via SARIMAX(2,1,1)(1,0,1)[7]) models autocorrelation and weekly seasonality. It is suitable for smooth series with a stable weekly pattern.
+- Prophet models trend, weekly and yearly seasonality, and holidays. It is suitable when calendar effects dominate.
+- Random Forest averages many decision trees. It is suitable for nonlinear relationships and noisy demand.
+- XGBoost builds trees sequentially and corrects previous errors. It is suitable for structured features with interactions.
+- Walk-forward validation trains on the past and tests on the next window, so the evaluation follows time order.
+- The selection rule chooses the model with the lowest validation error for each SKU, with a fallback metric when MAPE is unreliable.
+- The inventory rule converts the forecast into lead-time demand, safety stock, reorder point, and inventory position.
+
+The feature-generation step is approximately linear in the number of SKU-day rows when grouped operations are used. Model training depends on the model and the number of rows; tree ensembles are usually heavier than a single statistical model. The inventory calculation is linear in the number of SKUs and the lead time. These are broad design statements, not benchmark measurements.
+
+7.11 Models, Methods and Techniques Used
+
+CHAPTER 8: SYSTEM IMPLEMENTATION AND CODE DOCUMENTATION
+
+8.1 Implementation Overview

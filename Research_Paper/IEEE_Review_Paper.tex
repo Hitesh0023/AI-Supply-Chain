@@ -1,0 +1,151 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\begin{document}
+
+\title{Recent Advances in Machine Learning-Based Demand Forecasting and Inventory Optimization for Retail Supply Chains: A Review}
+
+\author{
+\IEEEauthorblockN{Suchit Manthen, Hitesh Chaudhari, Tejas Khaire}
+\IEEEauthorblockA{\textit{Department of Artificial Intelligence and Machine Learning} \\
+{\Large\textbf{Loknete Gopinathji Munde Institute of Engineering Education and Research (LoGMIEER), Nashik, Maharashtra, India}} \\
+Suchit Manthen -- suchitmanthen@gmail.com \\
+Hitesh Chaudhari -- hiteshchaudhari0023@gmail.com \\
+Tejas Khaire -- tejaskhaire2005@gmail.com \\
+Project Guide: Prof. N. V. Kapade}
+}
+
+\maketitle
+
+\begin{abstract}
+Retail supply chains face a persistent trade-off between stockouts and excess inventory. Accurate demand forecasts are necessary but not sufficient: forecasts must be linked to replenishment decisions and must remain reliable when demand is seasonal, intermittent, or affected by promotions. This paper reviews 12 peer-reviewed studies published between 2025 and 2026 on machine-learning-based demand forecasting and inventory optimization. The reviewed work is organized into hybrid and deep forecasting, integrated forecasting-inventory optimization, hierarchical reconciliation, intermittent-demand modeling, and data-quality governance. Reported results show substantial gains---for example, an 18.2\% reduction in forecast error and a 23.5\% reduction in stockouts in a sensor-enabled multi-agent framework~\cite{ref1}, 5--15\% accuracy improvements from hybrid clustering~\cite{ref4}, and 98.95\% classification accuracy from a stacked ensemble~\cite{ref3}---but the studies use different datasets and metrics, so the numbers are not directly comparable. The review identifies gaps in per-SKU model selection, stockout-censored demand, intermittent demand, hierarchical coherence, uncertainty-aware inventory, and reproducible deployment. These findings are then related to a prototype that evaluates ARIMA, Prophet, XGBoost, and Random Forest per SKU using walk-forward validation and converts forecasts into safety-stock and reorder recommendations; on its 36-SKU synthetic dataset, the selected models achieved 14.47\% MAPE versus 29.24\% for a naive lag-7 baseline, a 50.5\% reduction in error.
+\end{abstract}
+
+\begin{IEEEkeywords}
+demand forecasting, inventory optimization, machine learning, retail supply chains, walk-forward validation, intermittent demand.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Demand uncertainty creates two opposite costs in a retail supply chain. Underestimating demand causes stockouts, lost sales, and customer dissatisfaction; overestimating it ties up working capital and increases holding, markdown, and obsolescence costs. A forecast becomes useful only when it is connected to a replenishment decision: how much safety stock to hold, when to reorder, and how much to order. This connection is especially important in grocery retail, where demand is influenced by weekday rhythms, seasons, holidays, promotions, price, and weather.
+
+Machine learning has widened the set of available forecasting methods. Statistical models such as ARIMA capture autocorrelation and weekly cycles; decomposition models such as Prophet represent trend and calendar effects; tree ensembles such as Random Forest and XGBoost learn nonlinear interactions; and deep networks can represent long-range and multi-modal patterns. Recent studies combine these families, add explainability, and integrate forecasting with inventory decisions~\cite{ref1,ref2,ref3,ref8}. However, the literature is fragmented across datasets, metrics, and deployment assumptions, and no single model is universally best~\cite{ref4}.
+
+This review examines recent peer-reviewed work published between December 2024 and December 2026. The objectives are to (i) synthesize current forecasting and inventory-optimization approaches, (ii) compare their methodological choices, strengths, and limitations, (iii) identify unresolved research gaps, and (iv) relate the findings to the project under review. Only studies with verifiable bibliographic metadata and publication dates inside the review window are included. The reviewed work is grouped into hybrid and deep forecasting, integrated forecasting-inventory optimization, hierarchical reconciliation, intermittent-demand modeling, and data-quality governance.
+
+\section{Literature Review}
+A structured search was conducted in IEEE Xplore, SpringerLink, ScienceDirect, the ACM Digital Library, and Google Scholar using combinations of the terms \textit{demand forecasting}, \textit{inventory optimization}, \textit{retail supply chain}, \textit{machine learning}, \textit{intermittent demand}, and \textit{hierarchical forecasting}. The search was filtered to peer-reviewed journal and conference articles published between December 2024 and December 2026. Studies were retained if they addressed retail or supply-chain demand forecasting or inventory decisions, reported an empirical evaluation, and provided verifiable bibliographic metadata. Twelve studies were retained and grouped into the five themes below.
+
+\subsection{Hybrid and Deep Forecasting}
+Jahin et al.~\cite{ref2} propose MCDFN, a multi-channel data-fusion network that combines convolutional layers, long short-term memory (LSTM), and gated recurrent units to extract spatial and temporal features from supply-chain demand series. The model is compared with seven deep-learning baselines and reports MSE 23.5738, RMSE 4.8553, MAE 3.9991, MAPE 20.1575\%, and Theil U 0.1181. Its distinguishing contribution is interpretability: ShapTime and permutation feature importance explain predictions.
+
+Praveena and Devi~\cite{ref3} introduce StackRetailNet, a meta-learning ensemble that combines LightGBM, Random Forest, and XGBoost with LSTM, recurrent neural network, Transformer, and feed-forward networks. A meta-learner adapts the base-model outputs, and a second stage classifies forecast-aware inventory states. The reported accuracy is 98.95\%, with precision 96.25\% and recall 95.12\%.
+
+Feda and \c{C}a\u{g}lar~\cite{ref5} optimize an extreme learning machine with a Grey Wolf Optimizer and use SHAP to interpret the resulting model. On a real retail dataset, the hybrid reports an $R^2$ of 0.992 and identifies units sold, price, and competitor pricing as the most influential predictors.
+
+Kim and Cho~\cite{ref4} address the heterogeneity of fast-moving consumer goods. They combine the Syntetos--Boylan demand classification with time-series embeddings and unsupervised clustering, then select and enhance models per cluster. Using more than 3.8 million weekly sales records for 12,661 products across 691 stores, the framework improves forecasting accuracy by approximately 5--15\% and reduces experimental effort by 25--50\%.
+
+Anusha and Maiti~\cite{ref8} combine a fine-tuned Prophet model with a gradient-boosting regressor for retail sales and inventory planning. Prophet captures seasonality, holidays, and weather, while the boosting component learns nonlinear relationships involving promotions and pricing.
+
+\subsection{Integrated Forecasting and Inventory Optimization}
+Yang et al.~\cite{ref1} propose a multi-agent deep reinforcement learning framework that jointly optimizes demand forecasting and inventory management in sensor-enabled retail supply chains. Transformer-based sequence modeling captures temporal demand patterns, while hierarchical reinforcement-learning agents coordinate inventory decisions across a distribution network. The authors report 18.2\% lower forecast error and 23.5\% lower stockout rates than state-of-the-art baselines. StackRetailNet~\cite{ref3} and the PrGB ensemble~\cite{ref8} also connect forecasting to inventory outcomes, although less tightly than~\cite{ref1}.
+
+\subsection{Hierarchical Forecasting}
+Hu et al.~\cite{ref6} propose an end-to-end graph neural reconciliation framework that jointly models hierarchy-aware dependencies, temporal dynamics, and coherent aggregation in a single differentiable architecture. Experiments on Italian and Walmart retail datasets show that the strongest variants outperform statistical and deep-learning baselines, especially when promotional information is included. Wang et al.~\cite{ref7} incorporate M-estimation into hierarchical time-series reconciliation using a modified Newton--Raphson procedure, demonstrating robustness to non-normal errors and outliers.
+
+\subsection{Intermittent Demand}
+Paranthaman et al.~\cite{ref9} compare Croston's method, exponential smoothing, ARIMA, neural networks, Prophet, the Syntetos--Boylan Approximation, and moving averages on a real spare-part supply chain. Mirshahi et al.~\cite{ref10} propose a two-step framework combining convolutional neural networks with XGBoost across 4,406 intermittent raw-material series. Tsantilis et al.~\cite{ref11} introduce a tokenization-free GPT-2 mechanism for intermittent demand forecasting.
+
+\subsection{Data Quality and Governance}
+Pietersen and Rudman~\cite{ref12} conduct a structured literature review of data-related risks in machine-learning-based retail demand forecasting using DAMA-DMBOK and COBIT-2019, establishing that forecast quality is bounded by upstream data validation and governance.
+
+\section{Comparative Analysis}
+Table~\ref{tab:comparison} compares the reviewed studies by method, context, principal strength, and main limitation.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of Reviewed Approaches}
+\label{tab:comparison}
+\footnotesize
+\begin{tabular}{@{}p{0.85cm}p{2.2cm}p{2.3cm}p{2.1cm}@{}}
+\toprule
+\textbf{Ref.} & \textbf{Method / Context} & \textbf{Principal Strength} & \textbf{Main Limitation} \\
+\midrule
+\cite{ref1} & Transformer + multi-agent DRL; sensor-enabled retail & Joint forecast & inventory; 18.2\% lower error, 23.5\% fewer stockouts & Requires IoT/RFID infrastructure \\
+\cite{ref2} & CNN-LSTM-GRU fusion; supply chain & Multi-modal features + explainability & Complex architecture \\
+\cite{ref3} & Stacked ML/DL ensemble + classifier & 98.95\% classification accuracy & Large hyperparameter space \\
+\cite{ref4} & Rule-based + ML clustering; FMCG & 5--15\% accuracy gain across heterogeneous SKUs & Needs large data; cluster drift \\
+\cite{ref5} & GWO-ELM + SHAP; retail & Interpretable; $R^2 = 0.992$ & Single dataset; offline \\
+\cite{ref6} & Graph neural reconciliation & End-to-end hierarchical coherence & Graph training complexity \\
+\cite{ref7} & Robust M-estimation reconciliation & Robust to outliers & Optimization overhead \\
+\cite{ref8} & Prophet + gradient boosting & Seasonality + promo effects & Weight tuning \\
+\cite{ref9,ref10,ref11} & Croston / CNN-XGB / GPT-2 & Specialized intermittent demand & Limited inventory integration \\
+\cite{ref12} & Data-risk governance review & Links governance to forecast quality & No empirical model \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three patterns emerge: hybrid and ensemble methods generally improve accuracy~\cite{ref2,ref3,ref5,ref8}; integrated forecasting-inventory approaches align better with business value~\cite{ref1,ref3,ref8}; and hierarchical~\cite{ref6,ref7} and intermittent-demand~\cite{ref9,ref10,ref11} studies demonstrate that one flat global model cannot serve all SKUs equally well.
+
+\section{Research Gaps and Challenges}
+\textbf{G1---Per-SKU model selection under non-stationarity.} Most studies propose one model or ensemble for all products~\cite{ref2,ref3,ref8}. Systematic per-SKU selection with leakage-safe validation remains underexplored.
+
+\textbf{G2---Stockout-censored demand.} Recorded sales are not true demand when shelves are empty~\cite{ref12}; causal correction is needed before training.
+
+\textbf{G3---Intermittent demand and inventory integration.} Intermittent-demand methods~\cite{ref9,ref10,ref11} are rarely connected to safety-stock and reorder rules.
+
+\textbf{G4---Hierarchical coherence.} Graph and robust reconciliation~\cite{ref6,ref7} are rarely exposed in operational retail dashboards.
+
+\textbf{G5---Uncertainty-aware inventory.} Prediction intervals should feed safety-stock policies alongside point forecasts.
+
+\textbf{G6---Explainability and deployment.} Explainable models~\cite{ref2,ref5} need drift monitoring and human-in-the-loop review.
+
+\textbf{G7---Reproducibility and comparable evaluation.} Public benchmarks and fixed walk-forward splits are needed for fair comparison.
+
+\section{Relevance to the Proposed Project}
+The prototype under review evaluates ARIMA (SARIMAX), Prophet, XGBoost, and Random Forest independently per SKU across three rolling-origin folds (28-day test window) on a 36-SKU synthetic supermarket dataset, repairing stockout days causally from the prior four weeks of same-weekday sales~\cite{ref12} and selecting the lowest-MAPE model per SKU~\cite{ref4}. The analyst view reflects the interpretability emphasis in~\cite{ref2,ref5}, while the inventory layer connects forecasts to safety stock and reorder points~\cite{ref1,ref8}. On the 36-SKU prototype, selected models achieved 14.47\% mean validation MAPE versus 29.24\% for the naive lag-7 baseline (50.5\% lower error; Random Forest 13 SKUs, ARIMA 10, Prophet 7, XGBoost 6), as summarized in Table~\ref{tab:results}.
+
+\begin{table}[htbp]
+\centering
+\caption{Prototype Results on the 36-SKU Synthetic Dataset}
+\label{tab:results}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Metric} & \textbf{Result} \\
+\midrule
+Selected-model mean MAPE & 14.47\% \\
+Naive lag-7 mean MAPE & 29.24\% \\
+Improvement & 14.77 points (50.5\% lower error) \\
+Model selections & RF 13, ARIMA 10, Prophet 7, XGBoost 6 \\
+Store snapshot & 7 critical, 2 overstock, 27 healthy \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion and Future Scope}
+This review synthesized 12 recent studies on ML-based demand forecasting and inventory optimization. The prototype applies these lessons through per-SKU walk-forward selection, causal stockout correction, and inventory decision support. Future work will extend the prototype to hierarchical reconciliation, intermittent-demand models, probabilistic inventory policies, real multi-store validation, and production monitoring.
+
+\begin{thebibliography}{12}
+\bibitem{ref1} Y. Yang, M. Wang, J. Wang, P. Li, and M. Zhou, ``Multi-agent deep reinforcement learning for integrated demand forecasting and inventory optimization in sensor-enabled retail supply chains,'' \textit{Sensors}, vol. 25, no. 8, p. 2428, 2025, doi: \href{https://doi.org/10.3390/s25082428}{10.3390/s25082428}.
+\bibitem{ref2} M. A. Jahin, A. Shahriar, and M. A. Amin, ``MCDFN: Supply chain demand forecasting via an explainable multi-channel data fusion network model,'' \textit{Evolutionary Intelligence}, vol. 18, no. 3, p. 66, 2025, doi: \href{https://doi.org/10.1007/s12065-025-01053-7}{10.1007/s12065-025-01053-7}.
+\bibitem{ref3} S. Praveena and S. P. Devi, ``Optimizing retail operations through hybrid machine learning and deep learning techniques in demand forecasting,'' \textit{Cybernetics \& Systems}, vol. 57, no. 1, pp. 1--43, 2025, doi: \href{https://doi.org/10.1080/01969722.2025.2583968}{10.1080/01969722.2025.2583968}.
+\bibitem{ref4} J.-H. Kim and N.-W. Cho, ``Hybrid clustering for retail demand forecasting: Combining rule-based and machine learning methods,'' \textit{Forecasting}, vol. 8, no. 3, p. 37, 2026, doi: \href{https://doi.org/10.3390/forecast8030037}{10.3390/forecast8030037}.
+\bibitem{ref5} A. K. Feda and E. \c{C}a\u{g}lar, ``A metaheuristic-optimized extreme learning machine with SHAP-driven interpretability for retail demand forecasting,'' \textit{Discover Computing}, vol. 29, no. 1, p. 257, 2026, doi: \href{https://doi.org/10.1007/s10791-026-10075-3}{10.1007/s10791-026-10075-3}.
+\bibitem{ref6} G. Hu, C. D. Giurc\u{a}neanu, Q. Chang, and Y. Yu, ``A graph neural network-based framework for hierarchical time series forecasting in retail,'' \textit{Knowledge-Based Systems}, vol. 350, p. 116565, 2026, doi: \href{https://doi.org/10.1016/j.knosys.2026.116565}{10.1016/j.knosys.2026.116565}.
+\bibitem{ref7} Z. Wang, S. Wang, W. Cao, and F. Yang, ``Robust optimal reconciliation for hierarchical time series forecasting with M-estimation,'' \textit{Journal of Forecasting}, vol. 46, no. 1, pp. 172--193, 2026, doi: \href{https://doi.org/10.1002/for.70216}{10.1002/for.70216}.
+\bibitem{ref8} C. Anusha and S. Maiti, ``Optimizing retail inventory and sales through advanced time series forecasting using fine tuned PrGB regressor,'' \textit{IEEE Access}, vol. 13, pp. 165328--165341, 2025, doi: \href{https://doi.org/10.1109/ACCESS.2025.3605229}{10.1109/ACCESS.2025.3605229}.
+\bibitem{ref9} N. Paranthaman, H. N. Perera, N. T. Thalagala, and D. Kosgoda, ``Evaluating intermittent demand forecasting techniques for spare part supply chains,'' \textit{IFAC-PapersOnLine}, vol. 59, no. 10, pp. 136--141, 2025, doi: \href{https://doi.org/10.1016/j.ifacol.2025.09.025}{10.1016/j.ifacol.2025.09.025}.
+\bibitem{ref10} S. Mirshahi, T. Falatouri, M. Nasseri, P. Brandtner, and Z. K. Oplatkov\'a, ``Two-step framework for intermittent demand forecasting,'' \textit{Procedia Computer Science}, vol. 278, pp. 648--654, 2026, doi: \href{https://doi.org/10.1016/j.procs.2026.03.035}{10.1016/j.procs.2026.03.035}.
+\bibitem{ref11} I. Tsantilis, P. G. Giannopoulos, T. K. Dasaklis, and C. Patsakis, ``A novel tokenization-free GPT-2 mechanism for intermittent demand forecasting,'' \textit{IEEE Access}, 2026, doi: \href{https://doi.org/10.1109/ACCESS.2026.3730371}{10.1109/ACCESS.2026.3730371}.
+\bibitem{ref12} L.-A. Pietersen and R. J. Rudman, ``Data-related risks for the use of machine learning in retail customer demand forecasting,'' \textit{South African Journal of Business Management}, vol. 56, no. 1, 2025, doi: \href{https://doi.org/10.4102/sajbm.v56i1.4766}{10.4102/sajbm.v56i1.4766}.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,114 @@
+Purpose: keep a human decision in the loop. Main components: original suggestion, revised decision, reason, user role, timestamp, save button, and cancel button. User interaction: accept, defer, or adjust the recommendation and record a reason. Information displayed: the original system suggestion and the human change. Backend connection: an override endpoint would store the record. The current prototype supports editing planning assumptions on the SKU detail page; the full audit panel is a proposed Stage II design.
+
+10.4 Experimental Setup
+
+The active website results are evaluated on a 12-store real Rossmann retail dataset covering 2013-01-01 to 2015-07-31 (941-day span, 11,304 daily records). Data validation verified 0 duplicate keys, 0 missing sales, and 0 negative sales, while 1,299 zero-sales/closed-store days were repaired causally using prior same-weekday averages. Active model inputs include weekday, month/day-of-year, weekend flag, holiday flag, promotion discount (%), and holiday lift. In addition, the repository includes a 36-SKU synthetic supermarket generator (39,420 records) for standalone demo runs.
+
+Four candidate models are compared on every store: ARIMA (implemented via SARIMAX(2,1,1)(1,0,1)[7]), Prophet, Random Forest, and XGBoost. Evaluation uses 3-fold rolling-origin walk-forward validation (minimum 365 training days) with a 28-day test holdout window and a 28-day forecast horizon against a same-day-last-week (lag-7) naive baseline. Metrics are MAE, RMSE, and MAPE, with MAPE as the primary selection metric and RMSE as fallback when mean demand is below 5.0 units/day.
+
+10.5 Results Obtained
+
+Across the 12 Rossmann stores, Prophet achieved the lowest overall mean MAPE (10.51%), MAE (843.34), and RMSE (1,146.7), while Random Forest was selected most frequently (5 of 12 stores, 11.75% mean MAPE), followed by Prophet (4 wins) and XGBoost (3 wins, 12.15% mean MAPE). ARIMA recorded 12.52% mean MAPE with 0 wins. Crucially, automatic per-store selection outperformed every single fixed model, reducing overall mean MAPE to 9.35% compared with 21.47% for the naive lag-7 baseline (an improvement of 12.12 percentage points, or 56.5% lower error).
+
+10.6 Graphical or Tabular Representation of Results
+
+The graph presents both mean validation MAPE (%) and mean absolute error (MAE, in daily store units) from the persisted website run. Prophet achieves the lowest average error across stores, while per-store model selection lowers overall MAPE further to 9.35% against the 21.47% naive lag-7 baseline.
+
+10.7 Analysis and Discussion of Results
+
+The results demonstrate why per-series model selection outperforms committing to a single global algorithm. Prophet captured multi-year trends, weekly cycles, and holiday effects best on average (10.51% MAPE), whereas Random Forest and XGBoost won 8 of the 12 individual stores (5 and 3 wins respectively) by learning nonlinear promotion and calendar interactions. Automatic selection combined their complementary strengths to reach 9.35% mean MAPE.
+
+The reported metrics measure forecast accuracy. They do not measure stockout cost, fill rate, working capital, or profit. A lower MAE does not automatically produce a lower total inventory cost because the cost of over-forecasting can differ from the cost of under-forecasting. A Stage II evaluation should replay the reorder policy over historical periods and compare stockout events, average inventory, order frequency, and total cost.
+
+Limitations also remain for interpretation. While sales histories in the active run come from 12 real Rossmann stores (2013-01-01 to 2015-07-31), inventory inputs such as on-hand stock, lead time, and unit cost are documented policy assumptions because public retail sales datasets do not include internal warehouse or supplier lead-time records. These limitations are restated in Chapter 12.
+
+CHAPTER 11: PROJECT PLANNING AND MANAGEMENT
+
+11.1 Project Work Breakdown
+
+11.2 Project Timeline and Milestones
+
+11.3 Project Plan and Gantt Chart
+
+The Gantt chart shows the 12-month plan. The first six months focus on the Stage I foundation: requirements, literature, data preparation, feature engineering, model development, and evaluation. The second six months focus on the inventory layer, backend, dashboard, integration, testing, performance evaluation, documentation, and final presentation. Some activities, such as documentation and review, continue across the project.
+
+11.4 Task Allocation Among Team Members
+
+11.5 Progress Achieved in Project Stage I
+
+Stage I delivered the core end-to-end system. The data preparation, validation, and causal stockout-repair pipeline runs on both the 12-store real Rossmann dataset and the built-in 36-SKU synthetic generator. Calendar, promotion, holiday, lag, and shifted rolling features are generated without future leakage. ARIMA (SARIMAX), Prophet, Random Forest, and XGBoost are compared using 3-fold walk-forward validation. The inventory logic calculates lead-time demand, safety stock, reorder point, and inventory position. A Flask API, SQLite run store, React/Vite dashboards, and scenario simulator are working and verified with automated tests.
+
+The current Stage I progress represents approximately 60-70% of the planned full-project coding scope. The remaining Stage II work focuses on PostgreSQL migration, server-side authentication, hierarchical multi-level forecasting, live ERP/supplier integration, and production deployment.
+
+11.6 Work Planned for Project Stage II
+
+- Replace or supplement SQLite with PostgreSQL and add stronger schema constraints and indexes.
+- Add server-side authentication, role-based authorization, and a complete override/audit endpoint.
+- Validate the pipeline on authorised real store data with rolling-origin backtests.
+- Add hierarchical reconciliation across SKU, category, store, and regional levels.
+- Add probabilistic forecasting and tie prediction intervals to safety stock.
+- Add intermittent-demand models and promotion-effect modelling.
+- Add data-freshness monitoring, drift alerts, and automated retraining.
+- Prepare a deployment checklist, backup plan, and final demonstration.
+
+11.7 Risk Management
+
+Table 11.4 lists the main project risks. Probability, impact, and severity are qualitative ratings. The mitigation column explains how the team plans to reduce or manage each risk. The table is a planning tool; it does not mean that every risk has already occurred.
+
+The highest-priority risks are the synthetic-to-real gap, data leakage, and missing inventory data. These are addressed by explicit limitations, time-aware validation, and an unavailable state instead of an invented recommendation. The remaining risks are managed through testing, logging, configuration control, and a staged deployment plan.
+
+CHAPTER 12: CONCLUSION AND FUTURE SCOPE
+
+12.1 Summary of Work Completed
+
+This report presented an AI-based supply chain management system for demand forecasting and inventory optimization. The system prepares daily sales data, creates calendar, promotion, and lag features, compares ARIMA (SARIMAX), Prophet, Random Forest, and XGBoost on 3-fold walk-forward validation windows, and converts the selected forecast into lead-time demand, safety stock, reorder point, and inventory position. A Flask API, SQLite store, and React/Vite dashboard present the results to a manager and an ML analyst.
+
+In the active website run on the 12-store real Rossmann dataset (11,304 records from 2013-01-01 to 2015-07-31), Prophet achieved the lowest overall mean MAPE (10.51%, MAE 843.34), Random Forest won the most individual stores (5 of 12, mean MAPE 11.75%, MAE 933.63), and automatic per-store selection lowered overall mean MAPE to 9.35% compared with 21.47% for the naive lag-7 baseline (a 56.5% error reduction). The report also documents the design, code segments, automated tests, GUI, project plan, and risks.
+
+12.2 Conclusion
+
+The project demonstrates a complete decision-support workflow from data preparation to a reviewable inventory recommendation. It shows that model comparison should be based on measured validation error rather than on an assumption that one algorithm is best. It also shows that a forecast becomes more useful when it is connected to lead-time demand, safety stock, and a reorder point.
+
+The prototype is technically feasible with open-source tools and a standard laptop. However, while historical sales in the active run are real Rossmann store records, inventory inputs remain documented assumptions; operational rollout requires live warehouse and supplier data alongside Stage II production hardening.
+
+12.3 Limitations of the Current Work
+
+- Although the active run uses 12 real Rossmann store series, the prototype also relies on synthetic generation for SKU-level supermarket demos and does not yet connect to live ERP feeds.
+- The inventory inputs such as on-hand stock, lead time, and unit cost are documented policy assumptions rather than live supplier or warehouse telemetry.
+- The evaluation uses 3-fold walk-forward validation with a 28-day test window; deeper seasonal horizons and multi-store hierarchical reconciliation remain future work.
+- The prototype forecasts each store or SKU independently and does not reconcile SKU, category, store, and regional hierarchies.
+- The login is a demo role gate, not production authentication.
+- The system measures forecast accuracy but not stockout cost, fill rate, working capital, or profit.
+- Persistence currently uses local SQLite rather than a multi-user production PostgreSQL deployment.
+
+12.4 Future Enhancements
+
+- Validate the pipeline on authorised real sales, stock, lead-time, and promotion data.
+- Add hierarchical reconciliation and multi-store forecasting.
+- Add probabilistic and intermittent-demand models and connect prediction intervals to safety stock.
+- Simulate inventory policies over historical periods to compare stockouts, average inventory, order frequency, and total cost.
+- Add server-side authentication, role-based access, and a complete override/audit workflow.
+- Add data-freshness monitoring, drift alerts, and automated retraining.
+- Prepare a staged deployment with PostgreSQL, backups, health checks, and a rollback plan.
+
+A Plagiarism Report
+
+The plagiarism/similarity report for this project report and the research paper is to be generated with the institute-approved plagiarism-checking tool. It is not included here because the similarity check has not been performed in this environment. Insert the scan date, similarity percentage, and the checked document details when the report is submitted.
+
+B Base Research Paper(s)
+
+The main base paper for the current work is [6]: Y. Yang, M. Wang, J. Wang, P. Li, and M. Zhou, "Multi-agent deep reinforcement learning for integrated demand forecasting and inventory optimization in sensor-enabled retail supply chains," Sensors, vol. 25, no. 8, p. 2428, 2025, doi: 10.3390/s25082428. It was selected because it connects demand forecasting with inventory management, which is the central idea of this project.
+
+Additional recent base papers are [7]-[17] in the reference list. The full texts are not reproduced here because they are copyrighted publications. Their bibliographic details and DOIs are provided so that the papers can be retrieved from the publisher or an institutional library.
+
+C Hardware Component Specifications and Tools Used
+
+D Published Papers and Certificates
+
+No published paper or participation certificate is included in this Stage I report. If a paper is published or a certificate is received, insert the title, authors, venue, date, and a scanned copy here. Do not add an unverified claim of publication.
+
+E Additional Supporting Documents
+
+This appendix lists supporting material that can be attached to the final submission.
+
+The API list is representative of the current prototype. The Stage I report describes the endpoints that exist in the repository; endpoints for production authentication, full override/audit, and PostgreSQL migration are proposed for Stage II.

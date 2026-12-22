@@ -1,0 +1,149 @@
+Stage I demonstrates approximately 60-70% of the planned coding work. Five core modules are working: data preparation and validation, feature engineering, multi-model forecasting and walk-forward evaluation, inventory decision logic, and the persisted Flask API with React dashboards. The implementation uses Python for data processing and modelling, Flask for the API, SQLite for run storage, and React with Vite for the dashboard.
+
+The implementation is deliberately modular. The data module does not depend on the dashboard. The forecasting module does not contain inventory rules. The inventory module does not call the UI. This separation makes it possible to test each module independently and to replace a model or a database without rewriting the whole system.
+
+The active website database stores a completed 12-store real Rossmann retail run (11,304 daily records from 2013-01-01 to 2015-07-31). The repository also contains a 36-SKU synthetic supermarket generator for standalone demonstration runs.
+
+8.2 Technologies and Tools Used
+
+Python 3.10+ is used for data preparation, feature engineering, model training, evaluation, and the backend. pandas and NumPy handle tabular data and numerical operations. scikit-learn provides Random Forest and the evaluation metrics. XGBoost provides gradient boosting. statsmodels provides SARIMAX (used to run the ARIMA candidate). Prophet provides decomposition-based forecasting. Flask provides the REST API. SQLite stores completed runs. React, Vite, and Recharts provide the dashboard. Git tracks the source code, and pytest runs the automated tests.
+
+The current prototype uses Flask and SQLite because they are simple to run on a laptop and need no separate database server. PostgreSQL is the proposed production database. The report does not claim that PostgreSQL is already implemented.
+
+8.3 Detailed Methodology
+
+The methodology follows a fixed sequence. First, the raw sales and product records are loaded and validated. Second, missing values, duplicates, invalid dates, and negative quantities are handled or reported, and zero-sales/stockout days are repaired causally. Third, the clean data is sorted by SKU and date, and calendar, promotion, price, lag, and shifted rolling features are created. Fourth, each series is evaluated using 3-fold walk-forward validation and a 28-day holdout window. Fifth, ARIMA (via SARIMAX), Prophet, Random Forest, and XGBoost are trained on the same training period and evaluated on the same validation windows. Sixth, the model with the lowest validation error is selected for each series. Seventh, the selected model is refit and used to forecast the requested 28-day horizon. Eighth, the forecast is converted into lead-time demand, safety stock, reorder point, and inventory position. Finally, the results are stored in SQLite and presented on the dashboard.
+
+The split is chronological, not random. A random split can place a future observation in the training set, which inflates the measured accuracy. The chronological split keeps the past in training and the future in validation/test.
+
+8.4 Mathematical Formulation and Algorithm Description
+
+This section presents the equations used in the project. Each equation is numbered and followed by an explanation of its variables and its role in the system.
+
+Rolling mean. y-bar(t,w) is the average of the previous w observations for the same SKU, and y(t-j) is the demand j days before day t. The shift ensures that the target day is not included. The feature is used by Random Forest and XGBoost to describe recent demand level. A 7-day window captures the weekly pattern; 14- and 28-day windows capture slower changes.
+
+Mean Absolute Error (MAE). y_i is the actual demand, y-hat_i is the forecast, and n is the number of observations. MAE is the average absolute error in units. It is easy to explain to a manager because it is in the same unit as sales. A lower MAE means the forecast is closer to the actual demand on average.
+
+Root Mean Squared Error (RMSE). RMSE squares the errors before averaging and then takes the square root. It penalizes large errors more strongly than MAE. It is useful when a large miss is more costly than several small misses. RMSE is also in demand units.
+
+Mean Absolute Percentage Error (MAPE). MAPE divides the absolute error by the actual demand and averages the result. The max(y_i, 1) guard prevents division by zero when demand is zero. MAPE is useful for comparing products of different sizes, but it becomes unstable when actual demand is very low. The project documents the zero-demand policy and uses a fallback metric when needed.
+
+Lead-time demand (LTD). The forecast is summed over L days, where L is the supplier lead time. D_L is the expected demand between placing an order and receiving it. This is the first inventory quantity that connects the forecast to a replenishment decision.
+
+Safety stock (SS). z is the service-level factor, sigma_e is the standard deviation of daily forecast error, and L is the lead time. The formula assumes a stable lead time and independent daily errors. Safety stock protects against demand and forecast variability during the lead time. The assumption is documented because real supplier lead times may vary.
+
+Reorder point (ROP). The reorder point is lead-time demand plus safety stock. When the inventory position falls to or below this level, the SKU is flagged for replenishment review. The ROP is not an order quantity; it is a trigger for a decision.
+
+Inventory position (IP). OH is on-hand stock, OO is stock on order, and C is committed stock. The inventory position gives a more complete view than on-hand stock alone because it includes stock already ordered and subtracts stock already promised to customers.
+
+Economic Order Quantity (EOQ). D is annual demand, S is the cost per order, and H is the annual holding cost per unit. EOQ is a reference concept in this project. It is not used as the main ordering rule because the Stage I data does not contain reliable ordering and holding costs. It is included to show how a cost-based order quantity could be evaluated in Stage II.
+
+8.4.1 ARIMA (SARIMAX)
+
+In the application, this candidate is labelled ARIMA and is implemented with statsmodels SARIMAX(2,1,1)(1,0,1)[7]. It combines autoregressive terms, differencing, moving-average terms, and a 7-day seasonal cycle, and accepts planned discounts as an optional exogenous input. The model is fitted separately for each SKU or store and works best on smooth, autocorrelated series with stable weekly seasonality; when promotions or nonlinear effects dominate, it is compared against Prophet and the tree-based models.
+
+8.4.2 Prophet
+
+Prophet decomposes a series into trend, weekly seasonality, yearly seasonality, and holiday effects. It is designed to handle missing data and calendar effects. In this project, Prophet is fitted per SKU with weekly and yearly seasonality and a holiday table. The yearly component is enabled only when enough history is available. The model is useful when calendar effects are clear and the trend is stable.
+
+8.4.3 Random Forest
+
+Random Forest builds many decision trees. Each tree is trained on a random sample of the rows and a random subset of the features. The final prediction is the average of the trees. This reduces the variance of a single tree and makes the model robust to noise. The model uses calendar, lag, rolling, price, promotion, and holiday features. It can learn nonlinear relationships, but it is less transparent than ARIMA or Prophet.
+
+8.4.4 XGBoost
+
+XGBoost builds trees in sequence. Each new tree is trained to reduce the error left by the previous trees. The model uses the same feature set as Random Forest. It often performs well on structured tabular data. The learning rate, tree depth, and number of trees must be controlled to avoid overfitting.
+
+8.4.5 Walk-Forward Validation and Model Selection
+
+Walk-forward validation is a time-aware evaluation method. The model is trained on a past window, tested on the next window, and then the window is moved forward. This repeats the process and gives a more realistic estimate of future performance than a random split. In this project, the validation results are used to compare the four models. The model with the lowest mean validation error is selected for each SKU. If MAPE is unreliable because demand is near zero, the system uses RMSE and documents the fallback.
+
+8.4.6 Inventory Planning
+
+The inventory module uses the selected forecast and the documented assumptions. It calculates lead-time demand, safety stock, reorder point, and inventory position. It then compares the position with the reorder point. If the position is at or below the reorder point, it raises a replenishment review. If the position is well above the reorder point and the cover is longer than the target, it raises an overstock warning. The result includes the assumptions so that a manager can review the recommendation.
+
+8.5 Module-Wise Implementation
+
+8.6 Description of Important Code Segments
+
+The following segments are representative of the implementation. They are simplified for readability and follow the module boundaries described above.
+
+Explanation: The data is sorted chronologically within each SKU so lag and rolling operations respect time order. Lag features capture demand 1, 7, 14, and 28 days earlier, while shifted = g.shift(1) shifts the series back by one day before computing 7-, 14-, and 28-day rolling statistics so day t never leaks into its own features. Calendar encodings (weekday, weekend flag, and month) are added, and initial warm-up rows with incomplete lag history are dropped.
+
+Explanation: Both actual and predicted arrays are cast to float before computing MAE (mean absolute error in demand units) and RMSE (root mean squared error, which penalizes large misses). To prevent division by zero when a day records zero sales, a boolean mask (nz = y_true != 0) excludes zero-demand days in this helper (while the production pipeline divides by max(actual, 1) and falls back to RMSE for low-demand series), returning all three metrics in a dictionary.
+
+Explanation: safety_stock scales the standard deviation of daily forecast residuals by the service-level z-score (1.65 for ~95% coverage) and the square root of lead time. reorder_plan then sums the forecast across the lead-time days to obtain lead-time demand (LTD), adds safety stock to set the reorder point (ROP), computes net inventory position (on_hand + on_order - committed), and flags 'replenishment review' whenever position drops to or below the ROP.
+
+Explanation: This Flask route handles GET /api/owner by reading the latest persisted 'owner' payload from in-memory state (loaded from SQLite). If a completed run is ready, it returns the JSON dashboard payload with HTTP 200; if training is still running or no run exists yet, it returns HTTP 202 with the current status so the frontend can display a controlled loading or untrained state.
+
+Explanation: When the React component mounts (empty dependency array []), useEffect requests /api/owner via the Vite proxy. It validates response.ok before parsing JSON into component state via setOwnerData, and catches any network or HTTP failure to set an explicit user-facing error message instead of silently rendering blank or zero numbers.
+
+8.7 Protocols and Libraries Used
+
+The frontend and backend communicate over HTTP using JSON. The API follows REST-style resource paths. Flask provides routing and request handling [21]. Flask-CORS allows the Vite development server to call the API during development. pandas and NumPy handle data [18]. scikit-learn provides Random Forest and the metrics [18]. statsmodels provides SARIMAX for ARIMA [19]. Prophet provides decomposition-based forecasting [20]. XGBoost provides gradient boosting. React and Vite provide the user interface [22]. Recharts renders the charts. SQLite stores the prototype runs.
+
+8.8 Implementation Challenges and Solutions
+
+8.9 Stage I Coding Progress
+
+The current Stage I implementation reflects approximately 60-70% coding progress across the planned end-to-end system. Working modules include data ingestion and validation, causal stockout repair, feature engineering, 3-fold walk-forward forecasting and model selection (ARIMA, Prophet, Random Forest, XGBoost), inventory optimization, SQLite persistence, Flask REST endpoints, the React/Vite manager and analyst dashboards, the scenario simulator, and automated pytest tests. Production PostgreSQL migration, server-side authentication, and live ERP/supplier integration remain Stage II work.
+
+CHAPTER 9: TESTING AND TEST CASES
+
+9.1 Testing Strategy
+
+Testing is organised from small units to the complete workflow. Unit tests check formulas and transformations. Integration tests check that the data, model, and inventory modules work together. API tests check request validation and response behaviour. System tests run the complete pipeline on a small dataset. The tests are designed to catch data leakage, invalid inputs, incorrect metrics, and inconsistent inventory calculations.
+
+The project also uses a chronological validation protocol. A model is not accepted only because it fits the training data. It must produce a reasonable forecast on a later validation period. This is a form of time-aware testing that is separate from the software unit tests.
+
+9.2 Identification of Test Requirements
+
+9.3 Test Case Design
+
+The test cases use a mixture of normal, boundary, and negative inputs. The hand-calculation cases are important because they check the formulas independently of the code. The data-quality cases check that invalid rows are reported instead of silently used. The API cases check that the frontend receives a controlled response. The executed tests are marked separately from the proposed tests.
+
+9.4 Test Cases with Expected Results
+
+The expected result for each case is stated in Table 9.2. The expected values are based on the module specification and, for the metric and inventory cases, on hand calculations.
+
+9.5 Test Cases with Actual Results
+
+Table 9.2 lists the planned test cases, the expected result, the actual result where available, and whether the case was executed in Stage I. A case is not marked as passed unless it was actually run.
+
+The automated backend suite was executed on the current prototype. The suite completed with exit code 0, and the executed tests passed. The Stage I test cases that are not yet implemented are marked as proposed. The report does not claim that a proposed test has passed.
+
+9.6 Testing Tools Used
+
+CHAPTER 10: PROPOSED GUI, WORKING MODULES AND EXPERIMENTAL RESULTS
+
+10.1 Proposed Graphical User Interface (GUI)
+
+The GUI is designed around two roles. The manager needs a quick view of stock risk and reorder decisions. The ML analyst needs a detailed view of model comparison and validation. The interface uses clear text labels for risk states, so a user does not have to rely on colour alone. The design also separates the forecast, the inventory plan, and the model evidence so that a recommendation can be understood step by step.
+
+The figures in this chapter are interface layouts from the project report. Some contain illustrative values. They show the intended screen structure; they are not all live screenshots of the current build. The caption and the explanation state which parts are illustrative or proposed.
+
+10.2 Module-Wise Description
+
+10.3 Screenshots of Working Modules
+
+10.3.1 Sign-in Page
+
+Purpose: let the user choose a manager or ML analyst workspace. Main components: workspace selector, email field, password field, and sign-in button. User interaction: select a role, enter the demo credentials, and submit. Information displayed: role name and the available workspace. Backend connection: the Stage I gate selects the dashboard view; production authentication would call a server endpoint and validate a session or token.
+
+10.3.2 Manager Dashboard
+
+Purpose: give the manager a quick view of the store. Main components: four summary cards, filters, and a SKU table with stock position, lead-time demand, safety stock, ROP, status, and reason. User interaction: filter by category, risk, or SKU; select a SKU to inspect its plan. Information displayed: the values required to identify a shortage or overstock. Backend connection: the page reads the owner payload from the API. The values shown in this wireframe layout are illustrative placeholders rather than live records from the 12-store Rossmann database.
+
+10.3.3 SKU Forecast and Inventory Plan
+
+Purpose: explain one SKU in detail. Main components: SKU and horizon selectors, forecast chart, and inventory plan fields. User interaction: change the SKU or horizon and review the updated plan. Information displayed: forecast origin, lead time, lead-time demand, safety stock, ROP, inventory position, and status. Backend connection: the page would call the forecast and inventory-plan endpoints. The layout is a proposed design for the Stage II screen; the current prototype exposes the same information in the manager detail panel.
+
+10.3.4 ML Analyst Model Comparison
+
+Purpose: support a fair model comparison. Main components: model table, metric definitions, test-window label, and tabs for per-SKU metrics, forecast-versus-actual, residuals, and data quality. User interaction: select a model or SKU and inspect the evidence. Information displayed: MAE, mean per-SKU MAPE, validation and test labels, and data-quality warnings. Backend connection: the page reads the analyst payload and displays the same metrics that were stored with the run.
+
+10.3.5 Data Quality and Validation
+
+Purpose: show whether the input data is complete and valid. Main components: row count, SKU coverage, duplicate keys, missing values, invalid dates, negative sales, rejected records, and a download action. User interaction: review the report and correct the source data if needed. Information displayed: the checks that can change the forecast quality. Backend connection: the validation module produces the summary. The screen is a proposed Stage II view; it is not presented as an implemented screenshot.
+
+10.3.6 Review and Override Panel

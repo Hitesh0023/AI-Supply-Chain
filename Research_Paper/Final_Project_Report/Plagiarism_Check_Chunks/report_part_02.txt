@@ -1,0 +1,164 @@
+Paper [10] by Feda and Caglar (2026) proposes a metaheuristic-optimized extreme learning machine with SHAP-driven interpretability for retail demand forecasting. A Grey Wolf Optimizer sets the input weights and biases of the extreme learning machine, and SHAP explains the contribution of each feature. The model reports an R2 of 0.992 on a real retail dataset and identifies units sold, price, and competitor pricing as the most influential predictors. The strength is the combination of accuracy and interpretability. The limitation is that the evidence comes from one dataset and an offline evaluation.
+
+Paper [11] by Hu, Giurcaneanu, Chang, and Yu (2026) proposes an end-to-end graph neural network framework for hierarchical time-series forecasting in retail. The framework combines graph neural networks, gated recurrent units, and a bottom-up reconciliation module that guarantees exact aggregation consistency. Experiments on Italian and Walmart retail datasets, with and without promotions, show that the strongest variants outperform statistical and deep-learning baselines, especially when promotional information is included. The strength is that hierarchy is used during learning rather than only in a post-processing step. The limitation is graph construction and training complexity.
+
+Paper [12] by Wang, Wang, Cao, and Yang (2026) studies robust optimal reconciliation for hierarchical time-series forecasting. The method incorporates M-estimation into the reconciliation step and solves the resulting optimization problem with a modified Newton-Raphson procedure. Numerical experiments show robustness to non-normal errors and outliers, and a real-data study on Australian domestic tourism demonstrates practical use. The strength is robustness when data contains promotions, stockouts, or other anomalies. The limitation is that a defined hierarchy and additional optimization are required.
+
+Paper [13] by Anusha and Maiti (2025) combines a fine-tuned Prophet model with a gradient-boosting regressor for retail inventory and sales forecasting. Prophet models seasonality, holidays, and weather, while the boosting component learns nonlinear relationships involving promotions and pricing. The study argues that the combination can improve accuracy and robustness compared with a single statistical model. The strength is the practical combination of calendar effects and nonlinear drivers. The limitation is that ensemble weight selection and external validation remain open issues.
+
+Paper [14] by Paranthaman, Perera, Thalagala, and Kosgoda (2025) evaluates intermittent demand forecasting techniques for spare-part supply chains. The study compares Croston's method, exponential smoothing, ARIMA, neural networks, Prophet, the Syntetos-Boylan Approximation, and moving averages on real supply-chain data. The evaluation considers accuracy and bias and identifies the most suitable method for practical applications. The strength is a direct comparison of classical and machine-learning methods on the same intermittent-demand problem. The limitation is that the study focuses on forecasting and does not fully connect the forecast to an inventory policy.
+
+Paper [15] by Mirshahi, Falatouri, Nasseri, Brandtner, and Oplatkova (2026) proposes a two-step framework for intermittent demand forecasting. The framework combines convolutional neural networks with XGBoost, and three architectures are evaluated: a dual CNN model, a hybrid CNN-XGBoost model, and a fully XGBoost-based model. The study uses 4,406 raw materials from a production company and evaluates MAE, RMSE, R2, and zero-prediction accuracy. The fully XGBoost model yields lower errors, while the hybrid model has better explanatory power. The strength is the focus on sparse demand and multiple metrics. The limitation is that the evidence comes from one company.
+
+Paper [16] by Tsantilis, Giannopoulos, Dasaklis, and Patsakis (2026) introduces a tokenization-free GPT-2 mechanism for intermittent demand forecasting. The method avoids hand-crafted tokenization and learns patterns directly from the series. The study contributes to the growing interest in foundation-model-style architectures for structured time series. The strength is the ability to learn from sparse, irregular series without a manual tokenization step. The limitation is computational cost and the limited availability of long, clean intermittent series.
+
+Paper [17] by Pietersen and Rudman (2025) presents a structured review of data-related risks in machine-learning-based retail demand forecasting. The review uses the DAMA Data Management Body of Knowledge and COBIT-2019 to organize risks across the machine-learning system life cycle and links them to data-governance mechanisms. The study is not a forecasting model, but it shows that forecast quality is bounded by data quality. Missing observations, stockouts, inconsistent identifiers, and late data can invalidate a strong model. The strength is a structured risk view. The limitation is that it does not provide an empirical forecasting experiment.
+
+2.3 Summary of Existing Methods and Techniques
+
+The reviewed work can be grouped into five method families. Table 2.1 summarizes their typical use, strengths, and limitations.
+
+2.4 Comparative Study of Literature
+
+Table 2.2 compares the recent research papers. The comparison is qualitative because the studies use different datasets, horizons, and metrics. A reported improvement in one study is therefore not directly comparable with another. The table focuses on the method, the data context, the main finding, and the main limitation.
+
+The comparison shows that no single method dominates every setting. Statistical models remain useful for smooth series and provide interpretable baselines. Tree ensembles perform well when nonlinear features are available. Deep and hybrid models can improve accuracy but need more data, computation, and explanation effort. Hierarchical methods are important when forecasts must add up across products, stores, and regions. Intermittent-demand methods are necessary for slow-moving items. Data quality is a cross-cutting concern in all families.
+
+A second observation is that many papers report aggregate accuracy on private datasets. Few report per-SKU selection, rolling-origin validation, uncertainty, or the cost of the resulting inventory decision. This makes it difficult to compare studies fairly and creates a gap between reported accuracy and operational reliability.
+
+2.5 Research Gaps Identified
+
+- Per-SKU model selection under non-stationarity. Many studies propose one model or one ensemble for all products. Retail catalogues contain fast, slow, seasonal, and promotional SKUs whose best model can differ.
+- Stockout-censored demand. Recorded sales are not true demand when the shelf is empty. Data-quality reviews identify this risk, but many forecasting pipelines still train on censored values.
+- Intermittent demand and inventory integration. Intermittent-demand methods are well studied, but their outputs are rarely connected to safety-stock and reorder decisions.
+- Hierarchical coherence. Retail forecasts must reconcile SKU, category, store, and regional levels. Recent methods are promising, but few end-to-end systems expose hierarchical forecasts through an operational dashboard.
+- Uncertainty-aware inventory. Point forecasts are not enough for safety stock. Prediction intervals or probabilistic forecasts should feed the inventory policy.
+- Explainability and deployment. Explainable models improve trust, but explanation quality, monitoring, drift detection, and human review are not yet standard in retail deployments.
+- Reproducibility and comparable evaluation. Different datasets, horizons, and metrics prevent fair comparison. Public benchmarks, fixed splits, and per-SKU results would strengthen the evidence.
+
+2.6 Summary and Conclusion
+
+The literature supports a multi-model approach. Statistical models provide interpretable baselines, tree ensembles capture nonlinear effects, hybrid and deep models can improve accuracy, hierarchical methods improve coherence, and intermittent-demand methods address sparse series. The project uses these findings to justify a per-SKU comparison of ARIMA (SARIMAX), Prophet, Random Forest, and XGBoost, followed by an inventory layer that converts the selected forecast into a reorder recommendation. The next chapter defines the problem that this system addresses.
+
+CHAPTER 3: PROBLEM STATEMENT AND DEFINITION
+
+3.1 Problem Definition
+
+The problem addressed by this project is the lack of a simple, traceable way to turn SKU-level sales history into a demand forecast and a replenishment recommendation. A forecast alone is not enough. A manager needs to know how much demand is expected during the supplier lead time, how much safety stock is required, what the reorder point is, and whether the current inventory position is above or below that point.
+
+The system must also compare forecasting models fairly. It should not assume that a complex model is always better. It should evaluate several candidates on the same time-based splits and select a model for each SKU using measured error.
+
+3.2 Detailed Problem Statement
+
+Given historical daily sales for a catalogue of SKUs, the system should perform the following tasks:
+
+1. Collect and validate historical sales, product, price, promotion, calendar, and inventory data.
+2. Handle missing values, duplicate SKU-date records, invalid dates, and invalid or negative quantities.
+3. Create calendar, promotion, price, lag, and shifted rolling features for each SKU without using future information.
+4. Split the data chronologically into training, validation, and test periods.
+5. Train and evaluate ARIMA (SARIMAX), Prophet, Random Forest, and XGBoost on the same evaluation windows.
+6. Calculate MAE, RMSE, and MAPE and select a suitable model for each SKU.
+7. Forecast demand for a defined horizon and convert the forecast into lead-time demand, safety stock, reorder point, and inventory position.
+8. Identify shortage and overstock risk and produce a reviewable recommendation.
+9. Present the forecast, metrics, assumptions, and recommendation through a dashboard.
+
+The system must also make its assumptions visible. If stock or lead-time data is missing, it should not invent a recommendation. It should show an unavailable state or ask for the missing input. If a forecast is low but valid, it should be distinguished from a failed prediction.
+
+3.3 Existing System and Its Limitations
+
+In the existing manual process, a store planner often uses spreadsheets, simple averages, or past experience. This approach has several limitations:
+
+- It does not scale well to many SKUs and many daily observations.
+- It does not capture weekly and yearly seasonality, promotions, or holidays in a consistent way.
+- It does not compare alternative forecasting methods on the same evaluation period.
+- It does not separate training, validation, and test data, so historical fit can be mistaken for forecast accuracy.
+- It does not provide a traceable link from forecast to lead-time demand, safety stock, and reorder point.
+- It does not show data-quality problems such as duplicates, missing dates, or negative sales.
+- It does not provide an audit trail when a manager overrides a recommendation.
+
+A second limitation is the use of a single forecasting rule for every product. A smooth dairy item and an intermittent household item have different demand behaviour. A single rule can produce poor results for both.
+
+3.4 Need for the Proposed System
+
+The proposed system is needed because it brings data validation, feature engineering, model comparison, inventory calculation, and dashboard reporting into one workflow. This reduces manual effort and makes the decision process more consistent. It also allows a manager to see the assumptions behind a recommendation instead of receiving an unexplained order quantity.
+
+The system is designed as a decision-support tool. It does not place orders automatically. It provides a recommendation and leaves the final decision with a human reviewer. This is important because local knowledge, supplier conditions, and business priorities may not be present in the data.
+
+3.5 Stakeholders and Actors
+
+3.6 Feasibility Study
+
+Technical feasibility. The project uses open-source tools: Python, pandas, NumPy, scikit-learn, XGBoost, statsmodels, Prophet, Flask, SQLite, React, and Vite. These tools are available on a standard laptop and are suitable for a Stage I prototype. The main technical risk is data quality and the difference between synthetic and real data.
+
+Economic feasibility. The software stack is open source. A student laptop is sufficient for the Stage I experiments. A production deployment would add costs for cloud hosting, a managed database, monitoring, and maintenance, but these are not required for the current prototype.
+
+Operational feasibility. The workflow follows a normal planning process: review data, generate a forecast, calculate inventory, and review a recommendation. The dashboard is designed around existing roles, so the system can be introduced as a decision-support tool without changing the whole store process.
+
+Schedule feasibility. The project is divided into a 12-month plan. Stage I covers data preparation, model comparison, inventory logic, and the first dashboard. Stage II covers production storage, authentication, real-data validation, and deployment.
+
+Legal and ethical feasibility. The Stage I data is synthetic, so it does not expose real customer or supplier information. A production system would need access control, data retention rules, and careful treatment of commercial data.
+
+3.7 Expected Outcomes
+
+- A validated data-preparation pipeline for SKU-level demand data.
+- A fair comparison of four forecasting models with MAE, RMSE, and MAPE.
+- A per-SKU model selection result and a clear explanation of the selected model.
+- A working inventory calculation for lead-time demand, safety stock, reorder point, and inventory position.
+- A prototype API and dashboard for managers and ML analysts.
+- A documented set of limitations and a plan for real-data validation in Stage II.
+
+CHAPTER 4: SOFTWARE REQUIREMENT SPECIFICATION (SRS)
+
+4.1 Introduction
+
+A Software Requirement Specification (SRS) describes what the system must do before the design and coding stages. It connects the problem statement to the implementation. This chapter explains the users, functional requirements, non-functional requirements, hardware, software, constraints, and the main use cases of the project.
+
+The project is a decision-support prototype. The requirements therefore focus on correct data preparation, fair model comparison, understandable inventory calculations, and a dashboard that a manager and an ML analyst can use. The requirements do not assume a production authentication system or a live supplier integration in Stage I.
+
+4.2 Purpose and Scope of the SRS
+
+The purpose of this SRS is to define a shared understanding of the Stage I system for the project team, the guide, and the evaluators. It covers the data pipeline, the forecasting and evaluation layer, the inventory layer, the backend API, the prototype storage, and the React dashboard.
+
+The scope includes both the built-in 36-SKU synthetic generator and uploaded real-world retail data (12 Rossmann stores in the active run), four forecasting models (ARIMA, Prophet, Random Forest, and XGBoost), 3-fold walk-forward validation, inventory calculations, a prototype API, and a dashboard. Production deployment, full role-based authentication, and automated purchasing are outside the Stage I scope and are listed as future work.
+
+4.3 User Requirements
+
+4.4 Functional Requirements
+
+4.5 Non-Functional Requirements
+
+4.6 Hardware Requirements
+
+The Stage I prototype runs on a standard student laptop. The exact CPU and RAM of the development machine were not recorded, so the table gives a minimum and a recommended configuration and separates development from suggested deployment. The project does not require a dedicated GPU for the four selected models; Prophet and tree-based models run on the CPU.
+
+4.7 Software Requirements
+
+The software requirements are explained below with the reason for each choice and the module that depends on it. The current prototype uses Flask and SQLite; PostgreSQL is the proposed production database. FastAPI is an alternative that was considered during design, but the implemented prototype uses Flask.
+
+4.8 System Constraints and Assumptions
+
+- The Stage I dataset is synthetic. It is designed to be realistic, but it is not a real store record.
+- The inventory inputs such as stock, lead time, cost, and shelf life are documented assumptions, not live supplier data.
+- The forecasting horizon and test holdout window used in the active pipeline are both 28 days, evaluated over 3 rolling-origin walk-forward folds.
+- The prototype login is a client-side demo role gate. It is not production authentication.
+- PostgreSQL is the proposed production database; SQLite is used for the Stage I prototype.
+- The current system forecasts a single store. Hierarchical and multi-store forecasting are future work.
+- A forecast is not a purchase order. The manager remains responsible for the final decision.
+
+4.9 Use Case: Manager
+
+4.10 Use Case: ML Analyst
+
+4.11 Use Case: Administrator
+
+CHAPTER 5: PROJECT REQUIREMENT SPECIFICATION
+
+5.1 Hardware Requirements
+
+The hardware requirements are divided into development hardware and suggested deployment hardware. The project was developed on a Windows laptop. The exact processor and memory of that laptop were not recorded, so the minimum and recommended values below are planning requirements rather than a measurement of the development machine.
+
+The four selected models do not require a GPU on this dataset. A GPU may help if deep-learning models are added in Stage II, but it is not a Stage I requirement.
+
+5.2 Software and Technology Requirements
+
+5.3 Tools, Frameworks and Libraries

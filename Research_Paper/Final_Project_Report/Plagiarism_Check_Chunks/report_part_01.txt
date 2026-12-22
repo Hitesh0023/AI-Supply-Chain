@@ -1,0 +1,126 @@
+ABSTRACT
+
+Supply-chain organizations must estimate future demand and keep enough stock to serve customers without carrying excessive inventory. Poor demand estimates can cause stockouts, lost sales, overstocking, and higher holding costs. This project presents an AI-based supply chain management system that supports demand forecasting and inventory decisions for a supermarket setting.
+
+The prototype prepares historical sales and product data, creates calendar, promotion, price, lag, and rolling features, evaluates four forecasting approaches, and uses the selected forecast to estimate lead-time demand, safety stock, and a reorder point. The forecasting models considered are ARIMA (implemented with SARIMAX), Prophet, Random Forest, and XGBoost. Model performance is compared using Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), and Mean Absolute Percentage Error (MAPE). A dashboard-oriented architecture presents forecasts, model metrics, shortage risks, and restocking recommendations to managers and ML analysts.
+
+In the live application run persisted in the project database, the pipeline evaluates a 12-store real Rossmann retail dataset covering 2013-01-01 to 2015-07-31 (941 days span, 11,304 daily records) using 3-fold walk-forward validation and a 28-day test window and forecast horizon, alongside a built-in 36-SKU synthetic supermarket generator for standalone demo runs. Across the 12 stores, Prophet achieved the lowest overall average MAPE (10.51%, MAE 843.34), Random Forest won the highest number of individual series (5 of 12, average MAPE 11.75%, MAE 933.63), XGBoost achieved 12.15% average MAPE (MAE 974.52, 3 wins), and ARIMA achieved 12.52% average MAPE (MAE 987.95, 0 wins). Automatic per-series selection reduced overall mean MAPE to 9.35% compared with 21.47% for the naive lag-7 baseline (a 56.5% error reduction). Inventory parameters such as stock levels and lead time remain documented assumptions for decision support.
+
+Keywords: supply chain management, demand forecasting, inventory optimization, machine learning, Random Forest, XGBoost, reorder point, safety stock.
+
+CHAPTER 1: INTRODUCTION
+
+1.1 Introduction to the Project
+
+Supply chain management coordinates the flow of products, information, and inventory from suppliers to customers. One of its recurring challenges is estimating how much of each product will be required in the future. Demand may change because of weekday patterns, seasons, promotions, price changes, holidays, and product-specific behaviour. If demand is underestimated, a business may face stockouts and lose sales. If demand is overestimated, money can be tied up in excess inventory and storage costs may rise.
+
+Traditional planning often relies on simple averages, spreadsheets, or manual judgement. These methods can work for stable products, but they struggle when a store has many stock-keeping units (SKUs) and when demand is affected by promotions and calendar events. Machine learning and time-series forecasting provide methods for learning patterns from historical sales and for producing estimates for future periods.
+
+The proposed AI-Based Supply Chain Management System combines data preparation, feature engineering, forecasting, evaluation, and inventory rules. The system provides two complementary views. A manager dashboard shows inventory risks and reorder suggestions. An ML analyst dashboard shows model metrics, validation results, and forecasting behaviour. Raw sales and product information is prepared before features are generated. Candidate models produce forecasts, the forecasts are evaluated, and the selected forecast is used by the inventory module. The resulting recommendations are exposed through an API and a web dashboard.
+
+An AI-assisted system is useful because it can process repeated SKU-level histories in a consistent way and make planning assumptions visible. It can help identify products that may need replenishment, support comparisons between models, and reduce dependence on manual calculations. A fast-moving item may need frequent replenishment, while an intermittent item may remain unsold for several days and then experience a sudden order. Applying the same forecasting rule to both can produce avoidable error. The system therefore treats SKU-level analysis as a central requirement and compares models rather than assuming that one algorithm is suitable for every product.
+
+A second requirement is traceability. A forecast alone does not explain whether stock should be ordered. A useful decision record shows the demand estimate, forecast horizon, current inventory position, assumed lead time, safety-stock rule, and reorder point. This allows a manager to challenge an unrealistic recommendation. The system does not replace supply-chain managers; it provides estimates and recommendations for human review.
+
+1.2 Background and Motivation
+
+Demand forecasting and inventory optimization matter because they connect an uncertain future to a concrete purchasing decision. The main motivations for this project are:
+
+- Stockouts reduce revenue and customer trust. A customer who cannot find a product may buy it elsewhere or stop visiting the store.
+- Overstock increases holding cost and the risk of markdowns, wastage, and expired products, especially for perishable items.
+- Manual planning does not scale well to many SKUs. A store may have hundreds or thousands of products, each with a different demand pattern.
+- Promotions and holidays create large, short-term changes in demand. A simple average cannot capture these effects.
+- Different products need different models. A smooth dairy product and an intermittent household item may not be best served by the same algorithm.
+- A forecast becomes useful only when it is converted into a reorder decision. The project therefore links forecasting with lead-time demand, safety stock, and reorder-point logic.
+- Human oversight is important. A manager should be able to review the assumptions and override a recommendation when local knowledge is available.
+
+1.3 Aim of the Project
+
+The aim of this project is to design and build a reproducible, SKU-level demand forecasting and inventory decision-support prototype for a supermarket. The system should prepare historical sales data, compare several forecasting models fairly, select a suitable model for each SKU, and convert the forecast into transparent replenishment recommendations.
+
+The project also aims to show how a data pipeline, a forecasting layer, an inventory layer, a backend API, and a web dashboard can work together as one system. The current work supports both the built-in synthetic supermarket generator and uploaded real-world retail CSV data such as the 12-store Rossmann dataset.
+
+1.4 Objectives of the Project
+
+1. Prepare structured historical sales and product data, including validation of dates, duplicates, missing values, and invalid quantities.
+2. Create calendar, promotion, price, lag, and shifted rolling features for each SKU without using future information.
+3. Compare ARIMA (via SARIMAX), Prophet, Random Forest, and XGBoost using MAE, RMSE, and MAPE on a common chronological evaluation period.
+4. Select a suitable forecasting model for each SKU based on validation results rather than assuming one model fits every product.
+5. Convert forecasts into lead-time demand, safety stock, reorder point, inventory position, and shortage or overstock indicators.
+6. Present forecasts, model performance, and inventory recommendations through a dashboard with separate manager and ML analyst views.
+7. Preserve human oversight by making assumptions visible and by allowing a manager to review or override a recommendation.
+
+The expected contributions of the project are:
+
+- A working data-preparation and feature-engineering pipeline for SKU-level sales data.
+- A fair comparison of four forecasting approaches on the same evaluation periods.
+- A clear conversion of forecasts into inventory decisions.
+- A prototype API and dashboard that can be extended in Stage II.
+- Documented limitations so that results are not presented as real-world business performance.
+
+1.5 Scope of the Project
+
+The current prototype evaluates four forecasting models across a 28-day test window and 28-day forecast horizon using 3-fold walk-forward validation. The active website database contains a 12-store real Rossmann dataset (11,304 daily records from 2013-01-01 to 2015-07-31, 941-day span), and the repository also includes a built-in 36-SKU synthetic supermarket generator. Inventory inputs such as stock, lead time, and unit cost are treated as documented planning assumptions because public sales datasets do not contain live supplier or warehouse records.
+
+The in-scope work includes:
+
+- Data ingestion, schema validation, and causal stockout/zero-day repair (for synthetic and uploaded CSV datasets).
+- Calendar, promotion, price, lag, and rolling feature engineering.
+- Chronological 3-fold walk-forward validation and 28-day holdout splitting.
+- ARIMA (SARIMAX), Prophet, Random Forest, and XGBoost model training.
+- MAE, RMSE, and MAPE evaluation and per-SKU model selection.
+- Lead-time demand, safety-stock, reorder-point, and inventory-position calculations.
+- A prototype REST API, SQLite run storage, and a React/Vite dashboard.
+- Documentation of limitations and a Stage II plan.
+
+The following items are outside the current Stage I scope: real store data, production authentication, supplier integration, multi-store hierarchy, automated purchasing, and full deployment. These are described as proposed work in Chapter 12.
+
+1.6 Applications and Significance of the Project
+
+The methods used in this project are relevant to supermarkets, grocery stores, pharmacies, and other retail businesses that carry many products with daily sales records. The same workflow can support:
+
+- Replenishment planning for fast-moving and seasonal products.
+- Early warning of stockout risk for critical items.
+- Identification of overstocked products that may need a markdown or a delayed order.
+- Comparison of statistical and machine-learning models before a production choice is made.
+- A teaching example for data preprocessing, time-series validation, inventory rules, and full-stack integration.
+
+The project is significant because it does not stop at a forecast. It shows how a forecast becomes a decision, how the decision can be explained, and how a manager can review it. This end-to-end view is useful for both academic evaluation and practical supply-chain analytics.
+
+1.7 Organization of the Report
+
+Chapter 2 reviews the literature and identifies research gaps. Chapter 3 defines the problem statement and the need for the proposed system. Chapter 4 presents the Software Requirement Specification, including user requirements, functional requirements, non-functional requirements, hardware, software, constraints, and use cases. Chapter 5 presents the project requirement specification, dataset requirements, and development environment. Chapter 6 describes the proposed system architecture and the main data-flow diagrams.
+
+Chapter 7 presents the high-level and detailed design, including use case, class, sequence, activity, ER, DFD Level 2, component design, database design, and algorithm design. Chapter 8 documents the implementation and important code segments. Chapter 9 presents the testing strategy and test cases. Chapter 10 explains the GUI and the experimental results. Chapter 11 presents the project plan, Gantt chart, task allocation, and risk management. Chapter 12 gives the conclusion and future scope. References and appendices follow.
+
+CHAPTER 2: LITERATURE SURVEY
+
+2.1 Introduction
+
+Demand forecasting and inventory planning are established areas of operations research, statistics, and machine learning. Time-series methods model temporal dependence in observations. Supervised learning methods use engineered features to predict demand from historical and contextual variables. Inventory management then uses demand estimates, lead time, service targets, and cost assumptions to support replenishment decisions.
+
+This chapter reviews the references used in the project. Foundational works are included because they define the forecasting and inventory concepts used in the implementation. Recent research papers are included to show current methods, reported results, and open problems. The literature was searched in IEEE Xplore, SpringerLink, ScienceDirect, the ACM Digital Library, and Google Scholar using terms such as demand forecasting, inventory optimization, retail supply chain, machine learning, intermittent demand, and hierarchical forecasting. Only papers with verifiable bibliographic details are cited. Square-bracket citations are used throughout, and the full reference list appears at the end of the report.
+
+2.2 Review of Existing Research Papers
+
+2.2.1 Foundational Works
+
+Paper [1] by Hyndman and Athanasopoulos (2021) is the textbook Forecasting: Principles and Practice. The book explains time-series decomposition, seasonal patterns, benchmark methods, and accuracy measures such as MAE, RMSE, and MAPE. It also discusses the difference between a training error and a genuine forecast error. The book is not a single research experiment, but it provides the evaluation discipline used in this project. Its limitation is that it is a general textbook and does not address a specific retail inventory setting.
+
+Paper [2] by Box, Jenkins, Reinsel, and Ljung (2015) is the classic treatment of ARIMA and seasonal ARIMA models. It explains autocorrelation, differencing, moving-average terms, and seasonal structure. These ideas are the basis of the ARIMA (SARIMAX) candidate used in this project. The strength of the work is its statistical foundation. The limitation is that ARIMA models usually need a stable series and careful order selection, and they do not naturally use promotion or price features without extension.
+
+Paper [3] by Taylor and Letham (2018) introduces Prophet, a decomposition-based forecasting model with trend, weekly seasonality, yearly seasonality, and holiday components. Prophet is designed to be usable by analysts and to handle missing data and calendar effects. The model is a good candidate when demand has clear seasonal and holiday patterns. Its limitation is that it can overfit or produce unrealistic trend extrapolation if the seasonality is not stable, so its settings must be checked on validation data.
+
+Paper [4] by Breiman (2001) presents Random Forests. A Random Forest trains many decision trees on randomized samples and feature subsets, then averages their predictions. It can learn nonlinear relationships among lag, price, promotion, and calendar features and is relatively robust to noise. The limitation is that a forest is less transparent than a statistical model, and its performance depends on feature quality and hyperparameter choices.
+
+Paper [5] by Chen and Guestrin (2016) presents XGBoost, a gradient-boosted tree method. Trees are added sequentially, and each new tree tries to correct the errors of the previous trees. XGBoost performs well on structured tabular data and can model complex interactions. The limitation is that it needs careful tuning and can overfit if the training data is small or noisy.
+
+2.2.2 Recent Research Papers
+
+Paper [6] by Yang, Wang, Wang, Li, and Zhou (2025) proposes a multi-agent deep reinforcement learning framework for integrated demand forecasting and inventory optimization in sensor-enabled retail supply chains. The method combines transformer-based sequence modelling with hierarchical reinforcement-learning agents that coordinate inventory decisions across a distribution network. It uses historical sales together with real-time IoT, RFID, and smart-shelf data. The reported results show 18.2% lower forecast error and 23.5% lower stockout rates than strong baselines, with particular gains during promotional and seasonal transitions. The main strength is that forecasting and inventory are optimized together. The limitation is that the approach assumes sensor infrastructure that many stores do not have.
+
+Paper [7] by Jahin, Shahriar, and Amin (2025) proposes MCDFN, an explainable multi-channel data fusion network for supply-chain demand forecasting. The model combines convolutional layers, long short-term memory, and gated recurrent units to extract spatial and temporal features from multiple data channels. It reports MSE 23.5738, RMSE 4.8553, MAE 3.9991, MAPE 20.1575%, and a Theil U statistic of 0.1181. The authors also use ShapTime and permutation feature importance to explain predictions. The strength is the combination of multi-modal features and interpretability. The limitation is architectural complexity and the need for several data channels.
+
+Paper [8] by Praveena and Devi (2025) introduces StackRetailNet, a meta-learning ensemble for retail demand forecasting and forecast-aware inventory classification. The model combines LightGBM, Random Forest, and XGBoost with LSTM, recurrent neural network, Transformer, and feed-forward networks, and a meta-learner adapts their outputs. The reported accuracy is 98.95%, with precision 96.25% and recall 95.12%. The design shows that complementary models can improve accuracy and that a forecast can be linked to an inventory class. The limitation is a large hyperparameter space, longer training time, and reduced transparency compared with a single model.
+
+Paper [9] by Kim and Cho (2026) addresses the heterogeneity of fast-moving consumer goods. The method combines the Syntetos-Boylan demand classification with time-series embeddings and unsupervised clustering, then selects and enhances models per cluster. The study uses more than 3.8 million weekly sales records for 12,661 products across 691 stores. It reports accuracy improvements of about 5-15% and a 25-50% reduction in experimental effort. The study also finds that no single paradigm is universally best: machine-learning clustering helps for stable demand, while rule-based grouping remains competitive for volatile demand. The limitation is the need for large data and the possibility that clusters drift over time.
